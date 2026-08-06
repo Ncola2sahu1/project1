@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { supabase } from "../lib/supabase";
 import { TravelPackage, PricingPlan } from '../types';
 import { X, Check, Calendar, Users, MapPin, Clock, Star, ShieldCheck, CreditCard } from 'lucide-react';
 
@@ -31,9 +32,62 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   const basePrice = selectedPackage ? selectedPackage.price : selectedPlan ? selectedPlan.price : 999;
   const totalPrice = basePrice * guests;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSuccess(true);
+
+    try {
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+
+      if (!user) {
+        alert("Please login first.");
+        return;
+      }
+
+      const { error } = await supabase
+        .from("bookings")
+        .insert([
+          {
+            user_id: user.id,
+
+            package_name: title,
+
+            destination:
+              selectedPackage?.location ??
+              selectedPlan?.name ??
+              "Custom",
+
+            travelers: guests,
+
+            departure_date: travelDate,
+
+            return_date: travelDate,
+
+            total_price: totalPrice,
+
+            booking_status: "Pending",
+
+            payment_status: "Pending",
+          },
+        ]);
+
+      if (error) {
+        console.error(error);
+        alert(error.message);
+        return;
+      }
+
+      setIsSuccess(true);
+
+    } catch (err) {
+
+      console.error(err);
+
+      alert("Booking failed.");
+
+    }
   };
 
   const resetAndClose = () => {
@@ -44,7 +98,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-sky-100 max-h-[90vh] flex flex-col">
-        
+
         {/* Modal Header */}
         <div className="bg-sky-600 text-white p-6 flex items-center justify-between">
           <div>
@@ -99,7 +153,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-6">
-              
+
               {/* Overview Details */}
               {selectedPackage && (
                 <div className="flex items-center gap-4 p-4 bg-sky-50/60 rounded-2xl border border-sky-100">
@@ -128,7 +182,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
               {/* Form Inputs Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                
+
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
                     Full Name
@@ -200,11 +254,10 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                       key={num}
                       type="button"
                       onClick={() => setGuests(num)}
-                      className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${
-                        guests === num
-                          ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
-                          : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-sky-50'
-                      }`}
+                      className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${guests === num
+                        ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-sky-50'
+                        }`}
                     >
                       {num} {num === 1 ? 'Guest' : 'Guests'}
                     </button>

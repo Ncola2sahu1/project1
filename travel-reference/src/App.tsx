@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from "react";
+import MyTrips from "./components/MyTrips";
+import { supabase } from './lib/supabase';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { SearchWidget } from './components/SearchWidget';
@@ -18,6 +20,9 @@ import { CheckCircle2, X } from 'lucide-react';
 
 export default function App() {
   const [activeSection, setActiveSection] = useState('explore');
+  const [user, setUser] = useState<any>(null);
+  const [walletBalance, setWalletBalance] = useState(0);
+  console.log("Wallet Balance:", walletBalance);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [isPayOpen, setIsPayOpen] = useState(false);
@@ -37,15 +42,16 @@ export default function App() {
 
   const handleNavigate = (sectionId: string) => {
     setActiveSection(sectionId);
-    if (sectionId === 'explore') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else if (sectionId === 'trips') {
-      document.getElementById('packages-section')?.scrollIntoView({ behavior: 'smooth' });
-    } else if (sectionId === 'pay') {
+
+    if (sectionId === "pay") {
       setIsPayOpen(true);
-    } else if (sectionId === 'expense') {
+    }
+
+    if (sectionId === "expense") {
       setIsExpenseOpen(true);
-    } else if (sectionId === 'photo') {
+    }
+
+    if (sectionId === "photo") {
       setIsPhotoOpen(true);
     }
   };
@@ -72,10 +78,50 @@ export default function App() {
   const handleExploreClick = () => {
     document.getElementById('packages-section')?.scrollIntoView({ behavior: 'smooth' });
   };
+  async function fetchWallet(userId: string) {
 
+    const { data, error } = await supabase
+      .from("wallets")
+      .select("balance")
+      .eq("user_id", userId)
+      .single();
+
+    if (!error && data) {
+      setWalletBalance(Number(data.balance));
+    }
+
+  }
+  useEffect(() => {
+
+    supabase.auth.getUser().then(({ data }) => {
+
+      setUser(data.user);
+
+      if (data.user) {
+        fetchWallet(data.user.id);
+      }
+
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+
+      if (session?.user) {
+        fetchWallet(session.user.id);
+      } else {
+        setWalletBalance(0);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+
+  }, []);
+  console.log("Current User:", user);
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-gray-900 antialiased selection:bg-sky-200 selection:text-sky-900 pb-20 sm:pb-24">
-      
+
       {/* Toast Notification */}
       {toastMessage && (
         <div className="fixed top-24 right-4 z-50 bg-sky-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-sky-400/30 animate-bounce">
@@ -89,6 +135,8 @@ export default function App() {
 
       {/* 1. Header & Bottom Navigation */}
       <Header
+        user={user}
+        walletBalance={walletBalance}
         onOpenAuth={() => setIsAuthOpen(true)}
         onNavigate={handleNavigate}
         activeSection={activeSection}
@@ -96,27 +144,35 @@ export default function App() {
 
       {/* Main Page Layout */}
       <main>
-        {/* 2. Hero Section */}
-        <Hero onExploreClick={handleExploreClick} />
 
-        {/* 3. Search Widget */}
-        <SearchWidget onSearchSubmit={handleSearchSubmit} />
+        {activeSection === "explore" && (
+          <>
+            <Hero onExploreClick={handleExploreClick} />
 
-        {/* 4. Value Guarantee Cards */}
-        <GuaranteeBar />
+            <SearchWidget
+              onSearchSubmit={handleSearchSubmit}
+            />
 
-        {/* 5. Popular Packages Section */}
-        <PopularPackages
-          packages={POPULAR_PACKAGES}
-          onSelectPackage={handleSelectPackage}
-          onViewAllClick={handleExploreClick}
-        />
+            <GuaranteeBar />
 
-        {/* 6. Pricing Details Section */}
-        <PricingDetails onSelectPlan={handleSelectPlan} />
+            <PopularPackages
+              packages={POPULAR_PACKAGES}
+              onSelectPackage={handleSelectPackage}
+              onViewAllClick={handleExploreClick}
+            />
 
-        {/* 7. How To Book Section */}
-        <HowToBook />
+            <PricingDetails
+              onSelectPlan={handleSelectPlan}
+            />
+
+            <HowToBook />
+          </>
+        )}
+
+        {activeSection === "trips" && (
+          <MyTrips />
+        )}
+
       </main>
 
       {/* 8. Footer & Stats Section */}

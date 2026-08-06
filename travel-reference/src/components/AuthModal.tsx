@@ -1,5 +1,8 @@
+
 import React, { useState } from 'react';
 import { X, User, Lock, Mail, ArrowRight } from 'lucide-react';
+import { supabase } from "../lib/supabase";
+
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -15,19 +18,84 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSuccess(true);
-    setTimeout(() => {
-      setIsSuccess(false);
-      onClose();
-    }, 1500);
+
+    try {
+      if (isSignUp) {
+        const {
+          data,
+          error,
+        } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: name,
+            },
+          },
+        });
+
+        if (error) {
+          alert(error.message);
+          return;
+        }
+        if (data.user) {
+
+          const { error: walletError } =
+            await supabase
+              .from("wallets")
+              .insert([
+                {
+                  user_id: data.user.id,
+                  balance: 0,
+                  cashback: 0,
+                },
+              ]);
+
+          if (walletError) {
+            console.log(walletError.message);
+          }
+
+        }
+
+        if (error) {
+          alert(error.message);
+          return;
+        }
+
+        alert("Account created successfully! Please check your email to verify your account.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+        if (error) {
+          alert(error.message);
+          return;
+        }
+
+        alert("Login successful!");
+      }
+
+      setIsSuccess(true);
+
+      setTimeout(() => {
+        setIsSuccess(false);
+        onClose();
+      }, 1500);
+
+    } catch (err) {
+      console.error(err);
+      alert("Something went wrong.");
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
       <div className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-sky-100 p-6 sm:p-8">
-        
+
         {/* Close Button */}
         <button
           onClick={onClose}
@@ -58,7 +126,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
-            
+
             {isSignUp && (
               <div>
                 <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">

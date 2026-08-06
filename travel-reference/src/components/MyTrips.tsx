@@ -1,0 +1,346 @@
+import BookingDetailsModal from "./BookingDetailsModal";
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import {
+    Calendar,
+    Users,
+    MapPin,
+    Plane,
+} from "lucide-react";
+
+interface Booking {
+    id: string;
+    package_name: string;
+    destination: string;
+    travelers: number;
+    departure_date: string;
+    return_date: string;
+    total_price: number;
+    booking_status: string;
+    payment_status: string;
+}
+
+export default function MyTrips() {
+    const [bookings, setBookings] = useState<Booking[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [selectedTrip, setSelectedTrip] = useState<Booking | null>(null);
+    const [showDetails, setShowDetails] = useState(false);
+    const [activeTab, setActiveTab] = useState<
+        "Upcoming" | "Completed" | "Cancelled"
+    >("Upcoming");
+
+    useEffect(() => {
+        fetchBookings();
+    }, []);
+
+
+    async function fetchBookings() {
+        const { data, error } = await supabase
+            .from("bookings")
+            .select("*")
+            .order("created_at", { ascending: false });
+
+        if (!error && data) {
+            setBookings(data);
+        }
+
+        setLoading(false);
+    }
+    async function cancelBooking(id: string) {
+
+        const confirmCancel = window.confirm(
+            "Are you sure you want to cancel this booking?"
+        );
+
+        if (!confirmCancel) return;
+
+        const { error } = await supabase
+            .from("bookings")
+            .update({
+                booking_status: "Cancelled",
+            })
+            .eq("id", id);
+
+        if (error) {
+            alert(error.message);
+            return;
+        }
+
+        fetchBookings();
+
+        alert("Booking cancelled successfully.");
+    }
+
+    function openDetails(trip: Booking) {
+        setSelectedTrip(trip);
+        setShowDetails(true);
+    }
+    if (loading) {
+        return (
+            <div className="max-w-6xl mx-auto py-16 text-center">
+                Loading trips...
+            </div>
+        );
+    }
+    const getImage = (destination: string) => {
+        switch (destination.toLowerCase()) {
+            case "japan":
+                return "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=900";
+
+            case "greece":
+                return "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?w=900";
+
+            case "paris":
+                return "https://images.unsplash.com/photo-1431274172761-fca41d930114?w=900";
+
+            case "maldives":
+                return "https://images.unsplash.com/photo-1514282401047-d79a71a590e8?w=900";
+
+            default:
+                return "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=900";
+        }
+    };
+    const filteredTrips = bookings.filter((trip) => {
+        if (activeTab === "Upcoming") {
+            return (
+                trip.booking_status === "Pending" ||
+                trip.booking_status === "Confirmed"
+            );
+        }
+
+        if (activeTab === "Completed") {
+            return trip.booking_status === "Completed";
+        }
+
+        return trip.booking_status === "Cancelled";
+    });
+    return (
+        <section className="max-w-6xl mx-auto py-16 px-6">
+
+            <h2 className="text-4xl font-bold mb-10">
+                My Trips
+            </h2>
+            <div className="flex gap-3 mb-10">
+
+                {["Upcoming", "Completed", "Cancelled"].map((tab) => (
+
+                    <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab as any)}
+                        className={`px-6 py-3 rounded-full font-semibold transition ${activeTab === tab
+                            ? "bg-sky-600 text-white"
+                            : "bg-white border border-gray-200 text-gray-600 hover:border-sky-500"
+                            }`}
+                    >
+                        {tab}
+                    </button>
+
+                ))}
+
+            </div>
+
+            {bookings.length === 0 ? (
+                <div className="bg-white rounded-3xl shadow-lg p-12 text-center">
+                    <Plane
+                        className="mx-auto text-sky-500 mb-4"
+                        size={55}
+                    />
+
+                    <h3 className="text-2xl font-bold">
+                        No Trips Yet
+                    </h3>
+
+                    <p className="text-gray-500 mt-2">
+                        Book your first trip and it will appear here.
+                    </p>
+                </div>
+            ) : (
+                <div className="space-y-6">
+
+                    {filteredTrips.map((trip) => (
+
+                        <div
+                            key={trip.id}
+                            className="overflow-hidden rounded-3xl bg-white shadow-xl border border-gray-100 hover:shadow-2xl transition duration-300"
+                        >
+
+                            <img
+                                src={getImage(trip.destination)}
+                                className="h-56 w-full object-cover"
+                            />
+
+                            <div className="p-6">
+
+                                <div className="flex justify-between items-start">
+
+                                    <div>
+
+                                        <h2 className="text-3xl font-bold">
+                                            {trip.package_name}
+                                        </h2>
+
+                                        <p className="text-gray-500 mt-1">
+                                            📍 {trip.destination}
+                                        </p>
+
+                                    </div>
+
+                                    <div className="text-right">
+
+                                        <div className="text-4xl font-bold text-sky-600">
+                                            ₹{trip.total_price}
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-5 mt-8">
+
+                                    <div>
+
+                                        <p className="text-gray-400 text-sm">
+                                            Departure
+                                        </p>
+
+                                        <p className="font-semibold">
+                                            {trip.departure_date}
+                                        </p>
+
+                                    </div>
+
+                                    <div>
+
+                                        <p className="text-gray-400 text-sm">
+                                            Return
+                                        </p>
+
+                                        <p className="font-semibold">
+                                            {trip.return_date}
+                                        </p>
+
+                                    </div>
+
+                                    <div>
+
+                                        <p className="text-gray-400 text-sm">
+                                            Travelers
+                                        </p>
+
+                                        <p className="font-semibold">
+                                            {trip.travelers}
+                                        </p>
+
+                                    </div>
+
+                                    <div>
+
+                                        <p className="text-gray-400 text-sm">
+                                            Payment
+                                        </p>
+
+                                        <span
+                                            className={`px-3 py-1 rounded-full text-sm font-semibold ${trip.booking_status === "Cancelled"
+                                                ? "bg-red-100 text-red-700"
+                                                : trip.payment_status === "Paid"
+                                                    ? "bg-green-100 text-green-700"
+                                                    : "bg-yellow-100 text-yellow-700"
+                                                }`}
+                                        >
+                                            {trip.booking_status === "Cancelled"
+                                                ? "Cancelled"
+                                                : trip.payment_status}
+                                        </span>
+
+                                    </div>
+
+                                </div>
+
+                                <div className="flex justify-between items-center mt-8">
+
+                                    <span
+                                        className={`px-4 py-2 rounded-full font-semibold ${trip.booking_status === "Confirmed"
+                                            ? "bg-green-100 text-green-700"
+                                            : "bg-yellow-100 text-yellow-700"
+                                            }`}
+                                    >
+
+                                        {trip.booking_status}
+
+                                    </span>
+
+                                    <div className="flex gap-3">
+
+                                        <button
+                                            onClick={() => openDetails(trip)}
+                                            className="px-5 py-2 rounded-xl bg-sky-600 text-white hover:bg-sky-700 transition"
+                                        >
+                                            View Details
+                                        </button>
+
+                                        {trip.booking_status !== "Cancelled" ? (
+                                            <button
+                                                onClick={() => cancelBooking(trip.id)}
+                                                className="px-5 py-2 rounded-xl border border-red-500 text-red-600 hover:bg-red-50 transition"
+                                            >
+                                                Cancel Booking
+                                            </button>
+                                        ) : (
+                                            <span className="px-5 py-2 rounded-xl bg-red-100 text-red-700 font-semibold">
+                                                Cancelled
+                                            </span>
+                                        )}
+
+                                    </div>
+
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    ))}
+
+                </div>
+            )}
+            {/* Booking Details Modal */}
+            {showDetails && selectedTrip && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-3xl p-8 w-[500px] max-w-[90%] shadow-2xl">
+
+                        <h2 className="text-3xl font-bold mb-6">
+                            {selectedTrip.package_name}
+                        </h2>
+
+                        <div className="space-y-3 text-gray-700">
+
+                            <p><strong>Destination:</strong> {selectedTrip.destination}</p>
+
+                            <p><strong>Departure:</strong> {selectedTrip.departure_date}</p>
+
+                            <p><strong>Return:</strong> {selectedTrip.return_date}</p>
+
+                            <p><strong>Travelers:</strong> {selectedTrip.travelers}</p>
+
+                            <p><strong>Payment:</strong> {selectedTrip.payment_status}</p>
+
+                            <p><strong>Status:</strong> {selectedTrip.booking_status}</p>
+
+                            <p><strong>Total Price:</strong> ₹{selectedTrip.total_price}</p>
+
+                        </div>
+
+                        <button
+                            onClick={() => setShowDetails(false)}
+                            className="w-full mt-8 bg-sky-600 hover:bg-sky-700 text-white py-3 rounded-xl font-semibold transition"
+                        >
+                            Close
+                        </button>
+
+                    </div>
+                </div>
+            )}
+
+        </section>
+    );
+}

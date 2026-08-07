@@ -24,6 +24,7 @@ export const ProfileDropdown: React.FC<Props> = ({
     onClose,
 }) => {
     console.log("Profile Wallet:", walletBalance);
+
     const handleLogout = async () => {
         await supabase.auth.signOut();
         onClose();

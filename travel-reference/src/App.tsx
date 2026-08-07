@@ -1,9 +1,15 @@
+import FloatingAIAssistant from "./components/FloatingAIAssistant";
 import { useEffect, useState } from "react";
+import AIMissionControl from "./components/AIMissionControl";
+import AIThinking from "./components/AIThinking";
+import TripCard from "./components/TripCard";
+import AILoading from "./components/AILoading";
 import MyTrips from "./components/MyTrips";
 import { supabase } from './lib/supabase';
+import AITripCards from "./components/AITripCards";
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
-import { SearchWidget } from './components/SearchWidget';
+import { SearchWidget } from "./components/SearchWidget";
 import { GuaranteeBar } from './components/GuaranteeBar';
 import { PopularPackages } from './components/PopularPackages';
 import { PricingDetails } from './components/PricingDetails';
@@ -29,10 +35,12 @@ export default function App() {
   const [isExpenseOpen, setIsExpenseOpen] = useState(false);
   const [isPhotoOpen, setIsPhotoOpen] = useState(false);
 
+
   const [selectedPackage, setSelectedPackage] = useState<TravelPackage | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
+  const [aiTrips, setAiTrips] = useState<any[]>([]);
+  const [loadingAI, setLoadingAI] = useState(false);
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -56,13 +64,146 @@ export default function App() {
     }
   };
 
-  const handleSearchSubmit = (searchState: SearchState) => {
-    showToast(
-      `Found 12 available ${searchState.type} from ${searchState.from} to ${searchState.to} for ${searchState.travelers}!`
-    );
-    document.getElementById('packages-section')?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const handleSearchSubmit = async (searchState: SearchState) => {
 
+    try {
+
+      setLoadingAI(true);
+      const weatherResponse = await fetch(
+
+
+        `http://localhost:5000/api/weather?city=${encodeURIComponent(searchState.destination + ", India")}`
+
+      );
+      const routeResponse = await fetch(
+
+        `http://localhost:5000/api/route?start=${encodeURIComponent(
+          searchState.startingPoint
+        )}&destination=${encodeURIComponent(searchState.destination)}`
+
+      );
+
+      const routeData = await routeResponse.json();
+
+      const weatherData = await weatherResponse.json();
+      setAiTrips([]);
+
+      const prompt = `
+You are an AI Travel Planner.
+
+Destination: ${searchState.destination}
+
+Starting From: ${searchState.startingPoint}
+
+Budget: ₹${searchState.budget}
+
+Travelers: ${searchState.travelers}
+
+Duration: ${searchState.duration} Days
+
+Travel Style: ${searchState.travelStyle}
+
+Generate:
+
+1. Budget Route
+2. Comfortable Route
+3. Luxury Route
+
+Include:
+
+Transport
+
+Hotel
+
+Food
+
+Places to Visit
+
+Estimated Cost
+
+Weather
+
+Day Wise Plan
+`;
+
+      const response = await fetch(
+        "http://localhost:5000/api/plan-trip",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            prompt,
+          }),
+        }
+      );
+
+      const data = await response.json();
+      console.log("API Response:", data);
+      console.log("Weather:", weatherData);
+      console.log("Route:", routeData);
+      if (data.success && weatherData.success) {
+
+        data.trips = data.trips.map((trip: any) => ({
+
+          ...trip,
+
+          weather: `${weatherData.weather.temperature}°C • ${weatherData.weather.weather}`,
+
+          weatherIcon: weatherData.weather.icon
+
+        }));
+
+      }
+
+      if (data.success && weatherData.success) {
+        console.log("Reached mapping");
+
+
+        const tripsWithExtras = data.trips.map((trip: any) => ({
+
+          ...trip,
+
+          weather: weatherData.success
+            ? `${weatherData.weather.temperature}°C • ${weatherData.weather.weather}`
+            : "Unavailable",
+
+          weatherIcon: weatherData.success
+            ? weatherData.weather.icon
+            : "",
+
+          distance: routeData.success
+            ? `${routeData.route.distance} km`
+            : "--",
+
+          travelTime: routeData.success
+            ? `${Math.floor(routeData.route.duration / 60)} hr ${routeData.route.duration % 60
+            } min`
+            : "--"
+
+        }));
+        console.log("Trips =>", tripsWithExtras);
+
+        setAiTrips(tripsWithExtras);
+
+        showToast("🤖 AI Trip Generated!");
+
+      }
+
+    } catch (err) {
+
+      console.log(err);
+
+      showToast("Server Error");
+
+    } finally {
+
+      setLoadingAI(false);
+
+    }
+
+  };
   const handleSelectPackage = (pkg: TravelPackage) => {
     setSelectedPackage(pkg);
     setSelectedPlan(null);
@@ -152,6 +293,14 @@ export default function App() {
             <SearchWidget
               onSearchSubmit={handleSearchSubmit}
             />
+            {loadingAI && <AIMissionControl />}
+
+
+
+            <AITripCards
+              trips={aiTrips}
+              onBook={() => setIsBookingOpen(true)}
+            />
 
             <GuaranteeBar />
 
@@ -205,7 +354,7 @@ export default function App() {
         isOpen={isPhotoOpen}
         onClose={() => setIsPhotoOpen(false)}
       />
-
+      <FloatingAIAssistant />
     </div>
   );
 }

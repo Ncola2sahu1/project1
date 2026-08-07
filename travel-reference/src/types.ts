@@ -22,12 +22,18 @@ export interface PricingPlan {
 }
 
 export interface SearchState {
-  type: 'flights' | 'hotels' | 'cars' | 'experiences';
-  from: string;
-  to: string;
-  departDate: string;
-  returnDate: string;
-  travelers: string;
+  destination: string;
+  startingPoint: string;
+  budget: number;
+  travelers: number;
+  duration: number;
+  travelStyle:
+  | "Solo"
+  | "Family"
+  | "Friends"
+  | "Couple"
+  | "Luxury"
+  | "Adventure";
 }
 
 export interface GuaranteeItem {

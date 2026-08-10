@@ -226,11 +226,11 @@ export default function FloatingAIAssistant() {
                             />
 
                             <button
-                                className="rounded-xl bg-sky-600 px-4 text-white hover:bg-sky-700"
+                                onClick={sendMessage}
+                                disabled={loading}
+                                className="rounded-xl bg-sky-600 px-4 text-white hover:bg-sky-700 disabled:opacity-50"
                             >
-
                                 <Send size={18} />
-
                             </button>
 
                         </div>

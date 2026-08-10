@@ -1,5 +1,7 @@
 import FloatingAIAssistant from "./components/FloatingAIAssistant";
+import TripDetailsModal from "./components/TripDetailsModal";
 import { useEffect, useState } from "react";
+import imageMap from "./data/imageMap";
 import AIMissionControl from "./components/AIMissionControl";
 import AIThinking from "./components/AIThinking";
 import TripCard from "./components/TripCard";
@@ -33,6 +35,7 @@ export default function App() {
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [isPayOpen, setIsPayOpen] = useState(false);
   const [isExpenseOpen, setIsExpenseOpen] = useState(false);
+  const [expenseRefreshKey, setExpenseRefreshKey] = useState(0);
   const [isPhotoOpen, setIsPhotoOpen] = useState(false);
 
 
@@ -40,6 +43,9 @@ export default function App() {
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [aiTrips, setAiTrips] = useState<any[]>([]);
+  const [selectedTrip, setSelectedTrip] = useState<any>(null);
+  const [showTripDetails, setShowTripDetails] = useState(false);
+  const [searchData, setSearchData] = useState<SearchState | null>(null);
   const [loadingAI, setLoadingAI] = useState(false);
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -65,6 +71,10 @@ export default function App() {
   };
 
   const handleSearchSubmit = async (searchState: SearchState) => {
+    console.log("SEARCH STATE:", searchState);
+    console.log("Destination =", searchState.destination);
+    console.log("Starting =", searchState.startingPoint);
+    setSearchData(searchState);
 
     try {
 
@@ -72,9 +82,18 @@ export default function App() {
       const weatherResponse = await fetch(
 
 
+
         `http://localhost:5000/api/weather?city=${encodeURIComponent(searchState.destination + ", India")}`
 
       );
+      const imageResponse = await fetch(
+        `http://localhost:5000/api/image?destination=${encodeURIComponent(
+          searchState.destination
+        )}`
+      );
+
+      const imageData = await imageResponse.json();
+      console.log("PEXELS DATA:", imageData);
       const routeResponse = await fetch(
 
         `http://localhost:5000/api/route?start=${encodeURIComponent(
@@ -103,15 +122,63 @@ Duration: ${searchState.duration} Days
 
 Travel Style: ${searchState.travelStyle}
 
-Generate:
+Generate exactly 3 travel options:
 
 1. Budget Route
 2. Comfortable Route
 3. Luxury Route
 
-Include:
+TRANSPORT RULES:
+
+1. Budget Route MUST use the cheapest practical transport available.
+
+2. NEVER use Flight for the Budget Route if a reasonably practical
+   Train, Bus or Car route is possible within the user's budget.
+
+3. Prefer transport in this order for the Budget Route:
+   Car/Bus/Train → Flight only when the distance is very large
+   or ground transport is not practical.
+
+4. Comfortable Route should prioritize a balance between price and comfort.
+
+5. Luxury Route can use Flight when appropriate.
+
+6. The transport field MUST contain exactly one primary mode:
+   "Car", "Bus", "Train", or "Flight".
+
+7. travelTime MUST correspond to the selected transport.
+
+8. distance MUST correspond to the selected transport.
+
+9. DO NOT copy road distance or road travel time into a Flight option.
+
+10. For Flight:
+    distance means approximate straight-line air distance.
+    travelTime means realistic flight journey time.
+
+11. For Train:
+    distance means approximate rail journey distance.
+    travelTime means realistic train journey time.
+
+12. For Car or Bus:
+    distance means road distance.
+    travelTime means realistic road travel time.
+
+13. Budget Route must always be the cheapest option.
+
+14. Comfortable Route must cost more than Budget Route.
+
+15. Luxury Route must cost more than Comfortable Route.
+
+16. Never exceed the user's total budget.
+
+Generate:
 
 Transport
+
+Transport Distance
+
+Transport Travel Time
 
 Hotel
 
@@ -124,6 +191,9 @@ Estimated Cost
 Weather
 
 Day Wise Plan
+
+Return exactly 3 options.
+Return ONLY valid JSON.
 `;
 
       const response = await fetch(
@@ -133,26 +203,35 @@ Day Wise Plan
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({
-            prompt,
-          }),
+          body: JSON.stringify({ prompt }),
         }
       );
 
-      const data = await response.json();
+      console.log("Status:", response.status);
+
+      const text = await response.text();
+
+      console.log("Raw Response:", text);
+
+      const data = JSON.parse(text);
+      console.log("Parsed Data:", data);
+
       console.log("API Response:", data);
       console.log("Weather:", weatherData);
       console.log("Route:", routeData);
-      if (data.success && weatherData.success) {
+      if (data.success) {
 
         data.trips = data.trips.map((trip: any) => ({
 
           ...trip,
 
-          weather: `${weatherData.weather.temperature}°C • ${weatherData.weather.weather}`,
+          weather: weatherData?.success
+            ? `${weatherData.weather.temperature}°C • ${weatherData.weather.weather}`
+            : "Unavailable",
 
-          weatherIcon: weatherData.weather.icon
-
+          weatherIcon: weatherData?.success
+            ? weatherData.weather.icon
+            : "",
         }));
 
       }
@@ -161,42 +240,71 @@ Day Wise Plan
         console.log("Reached mapping");
 
 
-        const tripsWithExtras = data.trips.map((trip: any) => ({
+        const tripsWithExtras = data.trips.map((trip: any, index: number) => {
 
-          ...trip,
+          const transport = String(trip.transport || "").toLowerCase();
 
-          weather: weatherData.success
-            ? `${weatherData.weather.temperature}°C • ${weatherData.weather.weather}`
-            : "Unavailable",
+          let transportType = "Transport";
 
-          weatherIcon: weatherData.success
-            ? weatherData.weather.icon
-            : "",
+          if (transport.includes("flight")) {
+            transportType = "Flight";
+          } else if (transport.includes("train")) {
+            transportType = "Train";
+          } else if (transport.includes("bus")) {
+            transportType = "Bus";
+          } else if (transport.includes("car")) {
+            transportType = "Car";
+          }
 
-          distance: routeData.success
-            ? `${routeData.route.distance} km`
-            : "--",
+          return {
+            ...trip,
 
-          travelTime: routeData.success
-            ? `${Math.floor(routeData.route.duration / 60)} hr ${routeData.route.duration % 60
-            } min`
-            : "--"
+            image:
+              imageData.success &&
+                imageData.images &&
+                imageData.images[index]
+                ? imageData.images[index]
+                : trip.image,
 
-        }));
+            weather: weatherData.success
+              ? `${weatherData.weather.temperature}°C • ${weatherData.weather.weather}`
+              : "Unavailable",
+
+            weatherIcon: weatherData.success
+              ? weatherData.weather.icon
+              : "",
+
+            // IMPORTANT:
+            // AI ke transport ke according distance
+            distance: trip.distance || "--",
+
+            // IMPORTANT:
+            // AI ke selected transport ka travel time
+            travelTime: trip.travelTime || "--",
+
+            transportType,
+          };
+        });
+
         console.log("Trips =>", tripsWithExtras);
+        console.log("IMAGE URLS");
 
+        tripsWithExtras.forEach((trip: any) => {
+          console.log(trip.title, trip.image);
+        });
+        console.log("Trips With Extras:", tripsWithExtras);
         setAiTrips(tripsWithExtras);
 
         showToast("🤖 AI Trip Generated!");
 
       }
 
-    } catch (err) {
+    } catch (err: any) {
+      console.error("FULL ERROR:", err);
 
-      console.log(err);
+      alert(err?.message || "Unknown Error");
 
-      showToast("Server Error");
-
+      showToast(err?.message || "Server Error");
     } finally {
 
       setLoadingAI(false);
@@ -299,7 +407,14 @@ Day Wise Plan
 
             <AITripCards
               trips={aiTrips}
-              onBook={() => setIsBookingOpen(true)}
+              onBook={(trip) => {
+                setSelectedTrip(trip);
+                setIsBookingOpen(true);
+              }}
+              onView={(trip) => {
+                setSelectedTrip(trip);
+                setShowTripDetails(true);
+              }}
             />
 
             <GuaranteeBar />
@@ -326,6 +441,24 @@ Day Wise Plan
 
       {/* 8. Footer & Stats Section */}
       <FooterStats />
+      <TripDetailsModal
+
+        isOpen={showTripDetails}
+
+        trip={selectedTrip}
+
+        onClose={() => setShowTripDetails(false)}
+
+        onBook={() => {
+
+          setShowTripDetails(false);
+
+          setIsBookingOpen(true);
+
+        }}
+
+      />
+
 
       {/* Modals */}
       <BookingModal
@@ -333,6 +466,8 @@ Day Wise Plan
         onClose={() => setIsBookingOpen(false)}
         selectedPackage={selectedPackage}
         selectedPlan={selectedPlan}
+        selectedTrip={selectedTrip}
+        searchData={searchData}
       />
 
       <AuthModal
@@ -343,6 +478,10 @@ Day Wise Plan
       <PayScannerModal
         isOpen={isPayOpen}
         onClose={() => setIsPayOpen(false)}
+        walletBalance={walletBalance}
+        onPaymentSuccess={(newBalance) => {
+          setWalletBalance(newBalance);
+        }}
       />
 
       <ExpenseTrackerModal

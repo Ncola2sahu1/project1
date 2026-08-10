@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CalendarCheck } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { TravelPackage, PricingPlan } from '../types';
 import { X, Check, Calendar, Users, MapPin, Clock, Star, ShieldCheck, CreditCard } from 'lucide-react';
@@ -8,15 +9,20 @@ interface BookingModalProps {
   onClose: () => void;
   selectedPackage?: TravelPackage | null;
   selectedPlan?: PricingPlan | null;
+  selectedTrip?: any;
+  searchData?: any;
 }
 
-export const BookingModal: React.FC<BookingModalProps> = ({
+
+export const BookingModal = ({
   isOpen,
   onClose,
   selectedPackage,
-  selectedPlan
+  selectedPlan,
+  selectedTrip,
+  searchData
 }) => {
-  const [guests, setGuests] = useState(2);
+  const guests = searchData?.travelers || 1;
   const [travelDate, setTravelDate] = useState('2025-06-15');
   const [isSuccess, setIsSuccess] = useState(false);
   const [formData, setFormData] = useState({
@@ -27,10 +33,18 @@ export const BookingModal: React.FC<BookingModalProps> = ({
   });
 
   if (!isOpen) return null;
+  const title =
+    selectedTrip?.title ||
+    selectedPackage?.title ||
+    (selectedPlan ? `${selectedPlan.name} Plan` : "Custom Package");
 
-  const title = selectedPackage ? selectedPackage.title : selectedPlan ? `${selectedPlan.name} Plan` : 'Custom Package';
-  const basePrice = selectedPackage ? selectedPackage.price : selectedPlan ? selectedPlan.price : 999;
-  const totalPrice = basePrice * guests;
+  const basePrice =
+    selectedTrip?.totalCost ||
+    selectedPackage?.price ||
+    selectedPlan?.price ||
+    0;
+
+  const totalPrice = basePrice;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,6 +69,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
             package_name: title,
 
             destination:
+              selectedTrip?.title ??
               selectedPackage?.location ??
               selectedPlan?.name ??
               "Custom",
@@ -139,9 +154,11 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                   <span>Date:</span>
                   <span>{travelDate}</span>
                 </div>
-                <div className="flex justify-between font-bold text-sky-600 text-sm pt-2 border-t border-sky-200">
-                  <span>Total Paid:</span>
-                  <span>${totalPrice.toLocaleString()}</span>
+                <div className="flex justify-between ...">
+                  <span className="font-semibold">Trip Cost:</span>
+                  <span className="font-bold text-sky-600">
+                    ₹{totalPrice.toLocaleString()}
+                  </span>
                 </div>
               </div>
               <button
@@ -245,32 +262,82 @@ export const BookingModal: React.FC<BookingModalProps> = ({
 
               {/* Guests Count Selector */}
               <div>
-                <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">
-                  Number of Guests
-                </label>
-                <div className="flex items-center gap-3">
-                  {[1, 2, 3, 4, 5].map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => setGuests(num)}
-                      className={`flex-1 py-2 rounded-xl text-sm font-semibold border transition-all ${guests === num
-                        ? 'bg-sky-600 text-white border-sky-600 shadow-sm'
-                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-sky-50'
-                        }`}
-                    >
-                      {num} {num === 1 ? 'Guest' : 'Guests'}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-4 mb-6">
+
+                  <div className="rounded-2xl bg-slate-50 p-4">
+
+                    <p className="text-xs text-slate-500">
+
+                      Travelers
+
+                    </p>
+
+                    <h3 className="text-lg font-bold mt-1">
+
+                      👥 {searchData?.travelers}
+
+                    </h3>
+
+                  </div>
+
+                  <div className="rounded-2xl bg-slate-50 p-4">
+
+                    <p className="text-xs text-slate-500">
+
+                      Duration
+
+                    </p>
+
+                    <h3 className="text-lg font-bold mt-1">
+
+                      🗓 {selectedTrip?.duration}
+
+                    </h3>
+
+                  </div>
+
+                  <div className="rounded-2xl bg-slate-50 p-4">
+
+                    <p className="text-xs text-slate-500">
+
+                      Transport
+
+                    </p>
+
+                    <h3 className="text-lg font-bold mt-1">
+
+                      🚆 {selectedTrip?.transport}
+
+                    </h3>
+
+                  </div>
+
+                  <div className="rounded-2xl bg-slate-50 p-4">
+
+                    <p className="text-xs text-slate-500">
+
+                      Hotel
+
+                    </p>
+
+                    <h3 className="text-lg font-bold mt-1">
+
+                      🏨 {selectedTrip?.hotel}
+
+                    </h3>
+
+                  </div>
+
                 </div>
+
               </div>
 
               {/* Total Calculation Card */}
               <div className="p-4 bg-gray-50 rounded-2xl border border-gray-200 flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-gray-500 font-medium">Price per person: ${basePrice}</span>
+                  <span className="text-xs text-gray-500 font-medium">Total Trip Cost: ₹{basePrice.toLocaleString()}</span>
                   <div className="text-xl font-black text-sky-600 mt-0.5">
-                    Total: ${totalPrice.toLocaleString()}
+                    Total: ₹{totalPrice.toLocaleString()}
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5 text-emerald-600 text-xs font-semibold">
@@ -285,7 +352,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 className="w-full py-3.5 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
               >
                 <CreditCard className="w-5 h-5" />
-                <span>Confirm & Pay ${totalPrice.toLocaleString()}</span>
+                <span>Book This Trip</span>
               </button>
 
             </form>

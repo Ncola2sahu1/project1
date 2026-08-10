@@ -1,7 +1,8 @@
 const { chatWithAIService, generateTripPlan } = require("../services/aiService");
 
 const planTrip = async (req, res) => {
-
+    console.log("====== PLAN TRIP ======");
+    console.log(req.body);
     try {
 
         const { prompt } = req.body;
@@ -14,6 +15,9 @@ const planTrip = async (req, res) => {
         }
 
         const answer = await generateTripPlan(prompt);
+
+        console.log(answer);
+
 
         const cleanAnswer = answer
             .replace(/```json/g, "")

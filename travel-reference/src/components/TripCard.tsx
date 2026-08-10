@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 
 interface Props {
-    key?: string | number;
+
     title: string;
     price: number;
     duration: string;
@@ -46,6 +46,7 @@ export default function TripCard({
 
             <img
                 src={image}
+                alt={title}
                 className="h-56 w-full object-cover"
             />
 

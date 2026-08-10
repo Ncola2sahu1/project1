@@ -31,7 +31,7 @@ const steps = [
 
 export default function AIMissionControl() {
     const [thought, setThought] = useState(0);
-    const [progress, setProgress] = useState(0);
+    const [activeStep, setActiveStep] = useState(0);
 
     useEffect(() => {
 
@@ -43,69 +43,35 @@ export default function AIMissionControl() {
                     : prev + 1
             );
 
-        }, 1500);
+        }, 1800);
 
         return () => clearInterval(timer);
 
     }, []);
-    const getStatus = () => {
 
-        if (progress < 20)
-            return {
-                title: "📍 Scanning Destination",
-                color: "text-cyan-300"
-            };
-
-        if (progress < 40)
-            return {
-                title: "🏨 Finding Best Hotels",
-                color: "text-green-300"
-            };
-
-        if (progress < 60)
-            return {
-                title: "🚆 Comparing Routes",
-                color: "text-yellow-300"
-            };
-
-        if (progress < 80)
-            return {
-                title: "💰 Optimizing Budget",
-                color: "text-orange-300"
-            };
-
-        if (progress < 100)
-            return {
-                title: "🧠 Finalizing Journey",
-                color: "text-pink-300"
-            };
-
-        return {
-            title: "🚀 Mission Ready",
-            color: "text-emerald-300"
-        };
-
-    };
     useEffect(() => {
 
         const timer = setInterval(() => {
 
-            setProgress(prev => {
+            setActiveStep(prev => {
 
-                if (prev >= 100) {
-                    clearInterval(timer);
-                    return 100;
+                if (prev >= steps.length - 1) {
+
+                    return prev;
+
                 }
 
-                return prev + Math.floor(Math.random() * 5) + 1;
+                return prev + 1;
 
             });
 
-        }, 250);
+        }, 1800);
 
         return () => clearInterval(timer);
 
     }, []);
+
+
     return (
         <section className="max-w-6xl mx-auto mt-10">
 
@@ -144,48 +110,39 @@ export default function AIMissionControl() {
                 <div className="p-8">
 
                     <div className="mb-8">
-                        <div className="mt-3 flex justify-between text-sm">
 
-                            <span className="text-slate-400">
+                        <h3 className="text-xl font-semibold">
 
-                                Mission Progress
+                            AI is preparing your trip...
 
-                            </span>
+                        </h3>
 
-                            <span className="font-semibold text-cyan-300">
+                        <p className="text-slate-400 mt-2">
 
-                                {progress}%
+                            Please wait while AskMe AI searches the best options.
 
-                            </span>
-
-                        </div>
-
-                        <div className="h-3 rounded-full bg-slate-800 overflow-hidden">
-
-                            <div
-                                className="h-full bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 transition-all duration-300"
-                                style={{
-                                    width: `${progress}%`
-                                }}
-                            />
-
-                        </div>
+                        </p>
 
                     </div>
 
                     <div className="grid md:grid-cols-2 gap-5">
 
-                        {steps.map((step) => (
+                        {steps.map((step, index) => (
 
                             <div
                                 key={step.title}
-                                className="rounded-2xl bg-slate-900 border border-slate-800 p-5 hover:border-cyan-400 transition-all"
+                                className={`rounded-2xl p-5 transition-all duration-500 border ${index < activeStep
+                                    ? "bg-emerald-500/10 border-emerald-400"
+                                    : index === activeStep
+                                        ? "bg-cyan-500/10 border-cyan-400 animate-pulse"
+                                        : "bg-slate-900 border-slate-800 opacity-50"
+                                    }`}
                             >
                                 <div className="flex items-start gap-4">
 
                                     <div className="text-cyan-400 mt-1">
 
-                                        {step.icon}
+                                        {index < activeStep ? "✅" : step.icon}
 
                                     </div>
 
@@ -215,20 +172,28 @@ export default function AIMissionControl() {
 
                     <div className="mt-8 rounded-2xl bg-cyan-500/10 border border-cyan-400/20 p-5">
 
-                        <p className={`font-semibold text-lg ${getStatus().color}`}>
+                        <h3 className="font-bold text-xl text-cyan-300">
 
-                            {getStatus().title}
+                            Current Stage
+
+                        </h3>
+
+                        <p className="mt-3 text-lg">
+
+                            {steps[activeStep].title}
 
                         </p>
-                        <p className="text-sm text-slate-500 mt-2">
 
-                            Progress : {progress}% Complete
+                        <p className="text-slate-400 mt-2">
+
+                            {steps[activeStep].desc}
 
                         </p>
 
-                        <p className="mt-3 text-slate-300 animate-pulse">
+                        <p className="mt-5 text-slate-300 animate-pulse">
 
                             {AI_THOUGHTS[thought]}
+
                         </p>
 
                     </div>
